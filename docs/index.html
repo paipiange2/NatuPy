@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NatuPy — 胸部自然晃动物理模型 / Natural Breast Motion Physics in Python</title>
+<meta name="description" content="NatuPy：用轻量公式再现 3D 角色自然的胸部运动，基于有限变形有限元分析（FEM）。纯 Python，每帧约 1 毫秒。Natural breast motion physics for adult 3D avatars.">
+<meta property="og:title" content="NatuPy — Natural Breast Motion Physics in Python">
+<meta property="og:description" content="用科学的方式，再现自然的胸部晃动。Lightweight physics for natural breast motion on 3D avatars.">
+<meta property="og:image" content="banner.png">
+<meta name="theme-color" content="#070b1a">
+<style>
+  :root{
+    --bg:#070b1a; --bg2:#0b1126; --surface:#0f1730; --surface2:#131c3a;
+    --border:rgba(130,160,255,.16); --border2:rgba(130,160,255,.28);
+    --text:#e9edff; --muted:#97a3c9; --dim:#6d7aa3;
+    --accent:#ff6b4a; --accent2:#3ec3f0; --green:#4ade80; --amber:#fbbf24;
+    --radius:16px; --maxw:1080px;
+    --font:"Inter","Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    --mono:"JetBrains Mono","Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text); font-family:var(--font);
+    line-height:1.65; -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(900px 500px at 15% -10%, rgba(62,195,240,.13), transparent 60%),
+      radial-gradient(800px 500px at 90% 0%, rgba(255,107,74,.10), transparent 60%);
+    background-repeat:no-repeat;
+  }
+  a{color:var(--accent2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 22px}
+  html[lang="zh-CN"] .lang-en{display:none}
+  html[lang="en"] .lang-zh{display:none}
+
+  /* header */
+  header{
+    position:sticky; top:0; z-index:50; backdrop-filter:blur(12px);
+    background:rgba(7,11,26,.78); border-bottom:1px solid var(--border);
+  }
+  .bar{display:flex; align-items:center; gap:18px; height:60px}
+  .brand{font-weight:800; font-size:19px; letter-spacing:.2px; color:var(--text)}
+  .brand span{background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  nav{display:flex; gap:16px; margin-left:auto; font-size:14px}
+  nav a{color:var(--muted)}
+  nav a:hover{color:var(--text); text-decoration:none}
+  .langswitch{display:flex; gap:2px; padding:3px; border:1px solid var(--border); border-radius:999px; margin-left:8px}
+  .langswitch button{
+    font:inherit; font-size:12.5px; font-weight:600; color:var(--muted); background:none;
+    border:0; padding:4px 11px; border-radius:999px; cursor:pointer; line-height:1.4;
+  }
+  .langswitch button.on{background:linear-gradient(135deg,var(--accent),#ff8f5e); color:#170a05}
+
+  /* hero */
+  .hero{padding:46px 0 24px}
+  .banner{
+    width:100%; display:block; border-radius:var(--radius); border:1px solid var(--border2);
+    box-shadow:0 24px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(62,195,240,.06) inset;
+  }
+  .eyebrow{color:var(--accent2); font-weight:700; font-size:13px; letter-spacing:.16em; text-transform:uppercase; margin:28px 0 6px}
+  h1{font-size:clamp(30px,4.2vw,44px); line-height:1.18; margin:0 0 12px; letter-spacing:-.02em}
+  h1 em{font-style:normal; background:linear-gradient(100deg,#ffb08a,#ff6b4a 45%,#3ec3f0); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lead{font-size:17.5px; color:#c3cdea; max-width:780px; margin:0 0 22px}
+  .badges{display:flex; flex-wrap:wrap; gap:9px; margin:0 0 22px}
+  .badge{
+    font-size:12.5px; font-weight:600; color:var(--muted); border:1px solid var(--border);
+    background:var(--surface); padding:5px 12px; border-radius:999px;
+  }
+  .badge b{color:var(--text)}
+  .cta{display:flex; flex-wrap:wrap; gap:11px}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px;
+    padding:10px 18px; border-radius:11px; border:1px solid var(--border2); color:var(--text);
+    background:var(--surface); transition:transform .12s ease, border-color .12s ease;
+  }
+  .btn:hover{text-decoration:none; transform:translateY(-1px); border-color:var(--accent2)}
+  .btn.primary{background:linear-gradient(135deg,#ff6b4a,#ff8f5e); border-color:transparent; color:#180a04}
+  .btn.primary:hover{border-color:transparent; filter:brightness(1.06)}
+  .btn svg{width:17px; height:17px; flex:0 0 auto}
+
+  /* sections */
+  section{padding:34px 0}
+  .sec-title{display:flex; align-items:baseline; gap:12px; margin:0 0 6px}
+  h2{font-size:24px; margin:0; letter-spacing:-.01em}
+  .sub{color:var(--muted); font-size:14.5px; margin:0 0 20px}
+  .grid{display:grid; gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .card{
+    background:linear-gradient(180deg,var(--surface),var(--bg2)); border:1px solid var(--border);
+    border-radius:var(--radius); padding:18px 18px 16px;
+  }
+  .card h3{margin:0 0 6px; font-size:15.5px}
+  .card p{margin:0; color:var(--muted); font-size:14px}
+  .ico{width:30px; height:30px; display:grid; place-items:center; border-radius:9px; margin-bottom:10px;
+       background:rgba(62,195,240,.12); border:1px solid rgba(62,195,240,.25); color:var(--accent2)}
+  .card.hot .ico{color:var(--accent)}
+  .card.hot .ico{background:rgba(255,107,74,.13); border-color:rgba(255,107,74,.3)}
+
+  /* code */
+  .codewrap{position:relative}
+  pre{
+    margin:0; background:#060a17; border:1px solid var(--border); border-radius:13px;
+    padding:16px 18px; overflow:auto; font-family:var(--mono); font-size:13.2px; line-height:1.7;
+    color:#d6e0ff;
+  }
+  pre .c{color:#6c7aa8}
+  pre .k{color:#ff9f7a}
+  pre .s{color:#7dd3a0}
+  pre .n{color:#8ecbff}
+  .copy{
+    position:absolute; top:9px; right:9px; font:inherit; font-size:11.5px; font-weight:600;
+    color:var(--muted); background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; padding:3px 9px; cursor:pointer; opacity:.75;
+  }
+  .copy:hover{opacity:1; color:var(--text)}
+
+  /* notice */
+  .note{
+    display:flex; gap:12px; background:rgba(251,191,36,.07); border:1px solid rgba(251,191,36,.28);
+    border-radius:13px; padding:13px 16px; font-size:14px; color:#f2dfae;
+  }
+  .note b{color:#fbbf24}
+
+  /* table */
+  .tbl{width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--border); border-radius:13px; overflow:hidden; font-size:13.8px}
+  .tbl th,.tbl td{padding:10px 14px; text-align:left; border-bottom:1px solid var(--border)}
+  .tbl tr:last-child td{border-bottom:0}
+  .tbl th{background:var(--surface2); color:#b9c5e8; font-weight:600; font-size:12.8px; letter-spacing:.02em}
+  .tbl td{color:#d3dbf5}
+  .tbl tr:hover td{background:rgba(62,195,240,.04)}
+  .up{color:var(--green)} .down{color:#ff8f6b} .warn{color:var(--amber)}
+  .tag{font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid var(--border2); color:var(--muted)}
+
+  ul.limits{margin:0; padding:0; list-style:none; display:grid; gap:9px}
+  ul.limits li{position:relative; padding-left:26px; color:var(--muted); font-size:14.3px}
+  ul.limits li:before{content:""; position:absolute; left:6px; top:9px; width:7px; height:7px; border-radius:2px;
+    background:linear-gradient(135deg,var(--accent),var(--amber))}
+
+  footer{border-top:1px solid var(--border); margin-top:30px; padding:26px 0 40px; color:var(--dim); font-size:13.5px}
+  footer a{color:var(--muted)}
+  .footrow{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; justify-content:space-between}
+
+  @media(max-width:900px){
+    .g4{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:1fr}
+    nav a:nth-child(n+4){display:none}
+  }
+  @media(max-width:620px){
+    .g4,.g2{grid-template-columns:1fr}
+    nav{display:none}
+    .hero{padding-top:26px}
+    .tbl{font-size:12.6px}
+    .tbl th,.tbl td{padding:8px 9px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top">Natu<span>Py</span></a>
+    <nav>
+      <a href="#features" class="lang-zh">特性</a><a href="#features" class="lang-en">Features</a>
+      <a href="#start" class="lang-zh">安装</a><a href="#start" class="lang-en">Install</a>
+      <a href="#accuracy" class="lang-zh">精度</a><a href="#accuracy" class="lang-en">Accuracy</a>
+      <a href="#paper" class="lang-zh">论文</a><a href="#paper" class="lang-en">Paper</a>
+      <a href="https://github.com/paipiange2/NatuPy" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+    <div class="langswitch" role="group" aria-label="Language">
+      <button id="btn-zh" class="on" onclick="setLang('zh')">中文</button>
+      <button id="btn-en" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <img class="banner" src="banner.png" alt="FEM 位移云图与 NatuPy 的 19 个采样点 / FEM displacement contour with the 19 NatuPy points">
+    <p class="eyebrow lang-zh">Natural Breast Motion Physics in Python</p>
+    <p class="eyebrow lang-en">自然な乳揺れを、科学する。</p>
+    <h1 class="lang-zh">用科学的方式，<em>再现自然的胸部晃动</em></h1>
+    <h1 class="lang-en">The science of <em>natural breast motion</em></h1>
+    <p class="lead lang-zh">
+      NatuPy 是一个纯 Python 库，基于有限变形有限元分析（FEM）的结果，用轻量公式再现 3D 成年角色自然的胸部运动。
+      输入胸廓的运动，返回胸部表面 19 个点的位移——FEM 需要几分钟的计算，它每帧只要约 <b>1 毫秒</b>。
+    </p>
+    <p class="lead lang-en">
+      NatuPy is a pure-Python library that reproduces the natural breast motion of 3D adult avatars with
+      lightweight equations derived from finite-deformation finite element analysis (FEM). Give it the motion of
+      the thorax and it returns the displacement of 19 points on the breast surface — minutes of FEM in about
+      <b>1 ms per frame</b>.
+    </p>
+    <div class="badges">
+      <span class="badge">Python <b>3.9+</b></span>
+      <span class="badge lang-zh"><b>纯标准库</b> · 无显示依赖</span>
+      <span class="badge lang-en"><b>Standard library only</b> · no display</span>
+      <span class="badge lang-zh"><b>9</b> 种尺寸 × <b>4</b> 种条件</span>
+      <span class="badge lang-en"><b>9</b> sizes × <b>4</b> conditions</span>
+      <span class="badge lang-zh">每帧约 <b>1 ms</b></span>
+      <span class="badge lang-en"><b>~1 ms</b> per frame</span>
+      <span class="badge">MIT</span>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/paipiange2/NatuPy" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span class="lang-zh">查看源码</span><span class="lang-en">Source on GitHub</span>
+      </a>
+      <a class="btn" href="https://github.com/paipiange2/NatuPy/blob/main/docs/USAGE.md" target="_blank" rel="noopener">
+        <span class="lang-zh">使用指南（英文）</span><span class="lang-en">Usage guide</span>
+      </a>
+      <a class="btn" href="https://github.com/paipiange2/NatuPy/raw/main/paper/NatuPy_paper_en.pdf" target="_blank" rel="noopener">
+        <span class="lang-zh">论文 PDF（英文）</span><span class="lang-en">Paper (PDF)</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="note">
+      <span class="note-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 9v5M12 17h.01"/></svg></span>
+      <div class="lang-zh"><b>状态：实验版（0.1.0）。</b>模型对比的对象是 FEM，<b>不是真人实测数据</b>。请勿用于医疗判断，也不要用它来证明某件衣物的性能。仅适用于成年角色。</div>
+      <div class="lang-en"><b>Status: experimental (0.1.0).</b> The model was compared with FEM, <b>not with measurements on people</b>. Do not use it for medical decisions or to claim the performance of a garment. Adult characters only.</div>
+    </div>
+  </div>
+
+  <section id="features" class="wrap">
+    <div class="sec-title"><h2 class="lang-zh">为什么用它</h2><h2 class="lang-en">Why NatuPy</h2></div>
+    <p class="sub lang-zh">把 FEM 的精度压缩成可以逐帧运行的轻量模型。</p>
+    <p class="sub lang-en">FEM accuracy compressed into a model light enough to run every frame.</p>
+    <div class="grid g4">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3 class="lang-zh">约 1 ms / 帧</h3><h3 class="lang-en">About 1 ms per frame</h3>
+        <p class="lang-zh">替代需要数分钟的 FEM 计算，可以实时运行。</p>
+        <p class="lang-en">Replaces minutes of FEM with a single lightweight call.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg></div>
+        <h3 class="lang-zh">柔软度与阻尼可调</h3><h3 class="lang-en">Tunable softness &amp; damping</h3>
+        <p class="lang-zh"><code>softness</code> 让晃动更宽，<code>damping</code> 让余韵更久。</p>
+        <p class="lang-en"><code>softness</code> widens the sway; <code>damping</code> makes it last longer.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></div>
+        <h3 class="lang-zh">零依赖</h3><h3 class="lang-en">Zero dependencies</h3>
+        <p class="lang-zh">纯 Python 标准库实现，无需图形界面或 GPU。</p>
+        <p class="lang-en">Pure Python standard library. No display, no GPU.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 5v14M16 5v14"/></svg></div>
+        <h3 class="lang-zh">因果式计算</h3><h3 class="lang-en">Causal by design</h3>
+        <p class="lang-zh">每帧调用一次，可边播放边运行，适合实时角色与游戏引擎。</p>
+        <p class="lang-en">One call per frame, so it can run during playback in engines.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" class="wrap">
+    <div class="sec-title"><h2 class="lang-zh">安装与使用</h2><h2 class="lang-en">Install &amp; use</h2></div>
+    <p class="sub lang-zh">需要 Python 3.9 或更高版本。可直接从 GitHub 安装，或克隆后本地安装以运行示例与验证。</p>
+    <p class="sub lang-en">Requires Python 3.9+. Install straight from GitHub, or clone and install locally to run the examples and validation.</p>
+    <div class="grid g2">
+      <div>
+        <div class="codewrap">
+          <button class="copy" onclick="copyCode(this)"><span class="lang-zh">复制</span><span class="lang-en">Copy</span></button>
+<pre><span class="c"># <span class="lang-zh">从 GitHub 安装</span><span class="lang-en">Install from GitHub</span></span>
+pip install git+https://github.com/paipiange2/NatuPy
+
+<span class="c"># <span class="lang-en">or, for examples &amp; validation</span><span class="lang-zh">或克隆后本地安装（示例与验证用）</span></span>
+git clone https://github.com/paipiange2/NatuPy
+cd NatuPy &amp;&amp; pip install .</pre>
+        </div>
+        <div class="codewrap" style="margin-top:14px">
+          <button class="copy" onclick="copyCode(this)"><span class="lang-zh">复制</span><span class="lang-en">Copy</span></button>
+<pre><span class="c"># <span class="lang-zh">命令行：CSV 进，CSV 出</span><span class="lang-en">CLI: CSV in, CSV out</span></span>
+natupy validation/run_unseen.csv --volume 400 \
+  --condition bra --adult -o out.csv</pre>
+        </div>
+      </div>
+      <div class="codewrap">
+        <button class="copy" onclick="copyCode(this)"><span class="lang-zh">复制</span><span class="lang-en">Copy</span></button>
+<pre><span class="k">from</span> natupy <span class="k">import</span> SwayModel, drive_from_poses
+
+<span class="c"># <span class="lang-zh">胸廓的动画 → 每帧的驱动量</span><span class="lang-en">animated thorax → per-frame drive</span></span>
+drives = drive_from_poses(positions, rotations, fps=<span class="n">60</span>, loop=<span class="k">True</span>)
+
+model = SwayModel(<span class="n">400</span>, <span class="s">"sports"</span>, adult=<span class="k">True</span>, side=<span class="s">"L"</span>)
+<span class="k">for</span> d <span class="k">in</span> drives:
+    moved = model.step(<span class="n">1</span> / <span class="n">60</span>, d, arm=<span class="n">0.0</span>)   <span class="c"># <span class="lang-zh">米，胸廓坐标系</span><span class="lang-en">metres, thorax frame</span></span>
+    <span class="k">print</span>(moved[<span class="s">"N3"</span>])                        <span class="c"># <span class="lang-zh">顶端：(左, 上, 前)</span><span class="lang-en">tip: (left, up, forward)</span></span></pre>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card">
+        <h3 class="lang-zh">尺寸（单侧，mL）</h3><h3 class="lang-en">Sizes (one breast, mL)</h3>
+        <p>100 · 200 · 300 · 400 · 534.21 · 635.07 · 743.54 · 859.93 · <b>984.55</b></p>
+      </div>
+      <div class="card">
+        <h3 class="lang-zh">条件</h3><h3 class="lang-en">Conditions</h3>
+        <p><code>none</code> · <code>bra</code> · <code>sports</code> · <code>bikini</code></p>
+      </div>
+      <div class="card">
+        <h3 class="lang-zh">坐标系</h3><h3 class="lang-en">Frame</h3>
+        <p class="lang-zh">x = 身体左侧，y = 上，z = 前。原点放在躯干中线上。</p>
+        <p class="lang-en">x = body's left, y = up, z = forward. Origin on the trunk midline.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="accuracy" class="wrap">
+    <div class="sec-title"><h2 class="lang-zh">与 FEM 有多接近？</h2><h2 class="lang-en">How close is it to FEM?</h2></div>
+    <p class="sub lang-zh">一个跑步周期中顶端的垂直幅度（mm，FEM → 模型）。只有“未见过的跑步”能说明模型在新动作上的表现。</p>
+    <p class="sub lang-en">Vertical range of the tip in one running cycle (mm, FEM → model). Only the unseen run says how the model does on new motion.</p>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th class="lang-zh">体积</th><th class="lang-en">Volume</th>
+            <th class="lang-zh">条件</th><th class="lang-en">Condition</th>
+            <th class="lang-zh">未见过的跑步</th><th class="lang-en">Unseen run</th>
+            <th class="lang-zh">用于拟合的跑步</th><th class="lang-en">Run used for fitting</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>400 mL</td><td><code>none</code></td><td>57.4 → 61.1 <span class="up">(+6%)</span></td><td>52.7 → 54.4</td></tr>
+          <tr><td>400 mL</td><td><code>bra</code></td><td>37.1 → 33.3 <span class="down">(−10%)</span></td><td>22.4 → 22.5</td></tr>
+          <tr><td>400 mL</td><td><code>bikini</code></td><td>49.4 → 42.9 <span class="down">(−13%)</span></td><td>37.7 → 34.5</td></tr>
+          <tr><td>400 mL</td><td><code>sports</code></td><td>30.2 → 18.5 <span class="warn">(−39%) *</span></td><td>18.9 → 13.9 *</td></tr>
+          <tr><td>743.54 mL</td><td><code>none</code></td><td>84.8 → 97.2 <span class="up">(+15%) *</span></td><td>84.8 → 84.2</td></tr>
+          <tr><td>743.54 mL</td><td><code>bra</code></td><td>73.7 → 60.3 <span class="down">(−18%)</span></td><td>51.8 → 50.8</td></tr>
+          <tr><td>743.54 mL</td><td><code>bikini</code></td><td>73.8 → 74.4 <span class="up">(+1%) *</span></td><td>65.9 → 66.5</td></tr>
+          <tr><td>743.54 mL</td><td><code>sports</code></td><td>54.8 → 46.5 <span class="warn">(−15%) *</span></td><td>39.7 → 38.1 *</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub" style="margin-top:12px">
+      <span class="lang-zh">* 该组 FEM 计算本身存疑（单元压溃，或布料自相穿透）。在一段舒缓的舞蹈中，全部 9 种尺寸的平均误差为 0.61 mm（19 点 RMSE）和 0.59 mm（顶端幅度）。</span>
+      <span class="lang-en">* The FEM run itself is doubtful (crushed elements or cloth passing through itself). In a gentle dance over all nine sizes, the mean error was 0.61 mm (RMSE over 19 points) and 0.59 mm (tip range).</span>
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="sec-title"><h2 class="lang-zh">已知局限</h2><h2 class="lang-en">Known limits</h2></div>
+    <p class="sub lang-zh">请在使用前确认这些边界：</p>
+    <p class="sub lang-en">Please check these boundaries before you rely on it:</p>
+    <div class="grid g2">
+      <ul class="limits lang-zh">
+        <li><b>运动文胸的结果目前还不可靠</b>，跑步中模型的晃动偏小。</li>
+        <li>不支持超过 984.55 mL 的尺寸，也没有中间尺寸。</li>
+        <li>右侧是左侧的精确镜像，未单独运行 FEM。</li>
+        <li>抬起手臂、触碰、躺下、倒立未建模。</li>
+        <li>大幅旋转跳跃和强于跑步的冲击不在验证范围内。</li>
+        <li>帧率会影响结果，请使用 60 fps 或更高。</li>
+        <li>FEM 只使用一种成年人体型与较粗网格，实际人体存在个体差异。</li>
+      </ul>
+      <ul class="limits lang-en">
+        <li><b>Sports bra results are not reliable yet</b>: in running the model moves too little.</li>
+        <li>Nothing above 984.55 mL, and no sizes in between.</li>
+        <li>The right side is an exact mirror of the left; no separate FEM.</li>
+        <li>Raising arms, touching, lying down and being upside down are not modelled.</li>
+        <li>Large rotation jumps and impacts beyond running are not checked.</li>
+        <li>Frame rate matters — use 60 fps or more.</li>
+        <li>The FEM used one adult body shape and a coarse mesh. People differ.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="paper" class="wrap">
+    <div class="sec-title"><h2 class="lang-zh">论文与参考</h2><h2 class="lang-en">Paper &amp; references</h2></div>
+    <p class="sub lang-zh">推导过程、拟合方法和完整验证写在一篇三页报告中，有英文和日文两种版本。</p>
+    <p class="sub lang-en">The derivation, fitting procedure and full validation are described in a three-page report, in English and Japanese.</p>
+    <div class="grid g3">
+      <a class="card" href="https://github.com/paipiange2/NatuPy/raw/main/paper/NatuPy_paper_en.pdf" target="_blank" rel="noopener">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div>
+        <h3>Paper (English) ↗</h3>
+        <p>るー, “Nonlinear Reduced-Order Fitting and Verification of FEM-Based Breast Surface Displacement for 3D Avatars”, 2026-12-29.</p>
+      </a>
+      <a class="card" href="https://github.com/paipiange2/NatuPy/raw/main/paper/NatuPy_paper_ja.pdf" target="_blank" rel="noopener">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div>
+        <h3>論文（日本語）↗</h3>
+        <p class="lang-zh">日文版论文，推导与验证细节与英文版一致。</p>
+        <p class="lang-en">Japanese edition of the paper.</p>
+      </a>
+      <a class="card" href="https://github.com/paipiange2/NatuPy/blob/main/docs/USAGE.md" target="_blank" rel="noopener">
+        <div class="ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></svg></div>
+        <h3 class="lang-zh">使用指南 ↗</h3><h3 class="lang-en">Usage guide ↗</h3>
+        <p class="lang-zh">Blender / Unity / Unreal / glTF 的坐标轴、骨骼偏移、循环动画与排错。</p>
+        <p class="lang-en">Axes for Blender, Unity, Unreal and glTF, bone offsets, loops, troubleshooting.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footrow">
+    <div>
+      <span class="lang-zh">代码、系数与 FEM 位移均采用 MIT 许可。Copyright (c) 2026 るー</span>
+      <span class="lang-en">Code, coefficients and FEM displacements are MIT licensed. Copyright (c) 2026 るー</span>
+    </div>
+    <div>
+      <a href="https://github.com/paipiange2/NatuPy" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://github.com/mino-minomushi/NatuPy" target="_blank" rel="noopener">Upstream</a> ·
+      <a href="https://x.com/ru__ru__ru__ru" target="_blank" rel="noopener">@ru__ru__ru__ru</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  function setLang(lang){
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.getElementById('btn-zh').classList.toggle('on', lang === 'zh');
+    document.getElementById('btn-en').classList.toggle('on', lang === 'en');
+    try{ localStorage.setItem('natupy-lang', lang); }catch(e){}
+  }
+  (function init(){
+    var saved = null;
+    try{ saved = localStorage.getItem('natupy-lang'); }catch(e){}
+    setLang(saved || 'zh');
+  })();
+
+  function copyCode(btn){
+    var pre = btn.parentElement.querySelector('pre');
+    var text = pre.innerText;
+    var done = function(){
+      var old = btn.innerHTML;
+      btn.innerHTML = '<span class="lang-zh">已复制</span><span class="lang-en">Copied</span>';
+      setTimeout(function(){ btn.innerHTML = old; }, 1400);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); done(); }catch(e){}
+      document.body.removeChild(ta);
+    }
+  }
+</script>
+</body>
+</html>

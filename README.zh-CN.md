@@ -9,7 +9,9 @@
 
 输入胸廓的运动,它返回胸部表面 19 个点的位移。FEM 需要几分钟的计算,它每帧只要约 1 毫秒。仅适用于成年人体型。
 
-[English](README.md) · [日本語の説明](README.ja.md) · **[使用指南(英文)](docs/USAGE.md)** · [公式说明(英文)](docs/MODEL.md) · **[论文 PDF(英文)](paper/NatuPy_paper_en.pdf)**([日文版](paper/NatuPy_paper_ja.pdf))
+[English](README.md) · [日本語の説明](README.ja.md) · **[在线主页](https://paipiange2.github.io/NatuPy/)** · [使用指南(英文)](docs/USAGE.md) · [公式说明(英文)](docs/MODEL.md) · **[论文 PDF(英文)](paper/NatuPy_paper_en.pdf)**([日文版](paper/NatuPy_paper_ja.pdf))
+
+> 说明:主 [README.md](README.md) 已同时包含英文与中文两套完整说明。
 
 - 纯 Python(3.9+),只用标准库,无需图形界面
 - 单侧从 100 mL 到 **984.55 mL(最大尺寸)** 共 9 种尺寸 × 4 种条件(`none` 无、`bra` 文胸、`sports` 运动文胸、`bikini` 比基尼)
